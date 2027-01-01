@@ -232,12 +232,13 @@ const nd=t=>Math.max(1,Math.min(14,Math.round((D(t.end)-D(t.start))/864e5)+1));
 const FOODRX=/lunch|dinner|breakfast|brunch|supper|meal|food|eat|restaurant|cafe|café|market|hotpot|snack/i;
 function itCat(a){const k=a.kind||'place';if(k==='trip')return a.mode==='plane'||/flight|penerbangan/i.test(a.title||'')?'Flights':'Transport';if(k==='stay')return'Stay';return FOODRX.test(a.title||'')?'Food':'Activities'}
 function planCat(i){if(i.cat)return i.cat;const l=i.label||'';return/didi|taxi|transport|grab|train/i.test(l)?'Transport':/ticket|entrance|tour/i.test(l)?'Activities':/food|meal/i.test(l)?'Food':'Other'}
-function costs(t){const by={};const add=(c,v)=>{if(v>0)by[c]=(by[c]||0)+v};let it=0,pl=0,ac=0;
- Object.values(t.days||{}).forEach(L=>(L||[]).forEach(a=>{const f=+a.fee||0;if(f>0){it+=f;add(itCat(a),f)}}));
- (t.plan||[]).forEach(i=>{const v=+i.amt||0;pl+=v;add(planCat(i),v)});
- (t.exp||[]).forEach(e=>{ac+=e.amt;add(e.cat,e.amt)});
- return{it,pl,ac,total:it+pl+ac,by:Object.entries(by).sort((a,b)=>b[1]-a[1])}}
-const spent=t=>costs(t).total;
+function costs(t){const bp={},ba={};const add=(o,c,v)=>{if(v>0)o[c]=(o[c]||0)+v};let it=0,pl=0,ac=0;
+ Object.values(t.days||{}).forEach(L=>(L||[]).forEach(a=>{const f=+a.fee||0;if(f>0){it+=f;add(bp,itCat(a),f)}}));
+ (t.plan||[]).forEach(i=>{const v=+i.amt||0;pl+=v;add(bp,planCat(i),v)});
+ (t.exp||[]).forEach(e=>{ac+=e.amt;add(ba,e.cat,e.amt)});
+ const so=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+ return{it,pl,ac,plan:it+pl,by:so(bp),byA:so(ba)}}
+const spent=t=>t.exp.reduce((s,e)=>s+e.amt,0);
 function toast(m){const t=$('#toast');t.textContent=m;t.className='s';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',1800)}
 const act=()=>S.trips.filter(t=>!t.done),arch=()=>S.trips.filter(t=>t.done);
 const upcoming=()=>S.trips.filter(t=>!t.done&&D(t.end)>=D(plus(0))).sort((a,b)=>D(a.start)-D(b.start));
@@ -297,7 +298,7 @@ function donut(by,s){
   bub+=`<div class="bub" style="left:${(bx/3).toFixed(2)}%;top:${(py/3).toFixed(2)}%;border-color:${col};--d:${(.5+i*.08).toFixed(2)}s">${catE(c)}</div>`;
   if(f>=.07){const[lx,ly]=pt(r+15,mid);lab+=`<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central">${Math.round(f*100)}%</text>`}
   a0=a1});
- return`<div class="dn"><svg viewBox="0 0 300 300" role="img" aria-label="Spending by category"><defs><mask id="dm" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300"><circle class="dmask" cx="150" cy="150" r="87" fill="none" stroke="#fff" stroke-width="54" pathLength="1" transform="rotate(-90 150 150)"/></mask></defs><g mask="url(#dm)" style="stroke:var(--card);stroke-width:2.5;stroke-linejoin:round">${paths}</g><g class="dl">${lab}</g></svg>${bub}<div class="dc"><span>Total cost</span><b data-n="${s}">${rm(s)}</b></div></div>`}
+ return`<div class="dn"><svg viewBox="0 0 300 300" role="img" aria-label="Spending by category"><defs><mask id="dm" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300"><circle class="dmask" cx="150" cy="150" r="87" fill="none" stroke="#fff" stroke-width="54" pathLength="1" transform="rotate(-90 150 150)"/></mask></defs><g mask="url(#dm)" style="stroke:var(--card);stroke-width:2.5;stroke-linejoin:round">${paths}</g><g class="dl">${lab}</g></svg>${bub}<div class="dc"><span>Total spent</span><b data-n="${s}">${rm(s)}</b></div></div>`}
 const CURS=[['MYR','Malaysian ringgit'],['CNY','Chinese yuan'],['JPY','Japanese yen'],['USD','US dollar'],['SGD','Singapore dollar'],['THB','Thai baht'],['KRW','Korean won'],['EUR','Euro'],['GBP','British pound'],['IDR','Indonesian rupiah'],['TWD','Taiwan dollar'],['HKD','Hong Kong dollar'],['AUD','Australian dollar'],['VND','Vietnamese dong'],['INR','Indian rupee'],['AED','UAE dirham'],['TRY','Turkish lira']];
 const FALL={CNY:.59,JPY:.028,USD:4.2,SGD:3.25,THB:.13,KRW:.003,EUR:4.9,GBP:5.6,IDR:.00026,TWD:.135,HKD:.54,AUD:2.75,VND:.00017,INR:.048,AED:1.14,TRY:.1};
 let FX={t:0,r:{}};try{const o=JSON.parse(localStorage.getItem('rose-voyage-fx'));if(o&&o.r)FX=o}catch(e){}
@@ -343,16 +344,16 @@ function plannedCard(t){
  if(!its.length&&!pl.length)return'<div class="empty">Add a cost to an itinerary item and it shows up here.</div>';
  return`<div class="row sp"><span>🗓️ From itinerary</span><b>${rm(a)}</b></div><div class="row sp"><span>📌 Other planned</span><b>${rm(b)}</b></div>
  <div class="row sp" style="border-top:1px dashed var(--line,#ddd);margin-top:6px;padding-top:6px"><span><b>Total planned</b></span><b>${rm(tot)}</b></div>
- <div class="mute" style="margin:4px 0 8px">${left>=0?'Budget left after plan: ':'Over budget by '}${rm(Math.abs(left))}</div>
+ <div class="mute" style="margin:4px 0 8px">${left>=0?'Budget left after plan: ':'Over budget by '}${rm(Math.abs(left))}</div><div class="mute" style="margin:0 0 4px">Paid so far ${rm(spent(t))} of planned ${rm(tot)}</div><div class="bar ok" style="margin:0 0 10px"><i style="width:${Math.min(100,tot?spent(t)/tot*100:0)}%"></i></div>
  <details><summary class="chip" style="cursor:pointer">See the list</summary>
  ${pl.map(i=>`<div class="act"><div class="grow"><div>${esc(i.label)}</div><div class="mute">${esc(i.st||'')}${i.due?' · '+fd(i.due):''}</div></div><b>${rm(i.amt)}</b></div>`).join('')}
  ${its.map(i=>`<div class="act"><div class="grow"><div>${esc(i.l)}</div><div class="mute">Day ${i.d+1}</div></div><b>${rm(i.f)}</b></div>`).join('')}</details>`}
 function budget(){
  const t=T();if(!t)return none;const s=spent(t),left=t.budget-s,pc=Math.min(100,s/t.budget*100||0),cats=allCats(),tc=tripCur(t);setTimeout(()=>fetchFx(),0);
  const names=[...new Set([...cats.map(c=>c.n),...t.exp.map(e=>e.cat)])];
- const C=costs(t),by=C.by;
+ const C=costs(t),by=C.byA;
  return`${picker()}<h2>💰 Budget</h2><div class="card hero"><div class="mute" style="color:var(--ink);opacity:.7">${left>=0?'🪙 Remaining':'⚠️ Over budget by'}</div><div class="big">${rm(Math.abs(left))}</div>
- <div class="bar" style="margin:10px 0;background:var(--card)"><i style="width:${pc}%;${left<0?'background:#d9534f':''}"></i></div><div class="row sp mute" style="color:var(--ink);opacity:.8"><span>💸 Total cost ${rm(s)}</span><span>👛 Budget ${rm(t.budget)}</span></div><div class="mute" style="margin-top:8px;font-size:12px;color:var(--ink);opacity:.7">Itinerary ${rm(C.it)} · Other planned ${rm(C.pl)} · Logged ${rm(C.ac)}</div></div>
+ <div class="bar" style="margin:10px 0;background:var(--card)"><i style="width:${pc}%;${left<0?'background:#d9534f':''}"></i></div><div class="row sp mute" style="color:var(--ink);opacity:.8"><span>💸 Spent ${rm(s)}</span><span>👛 Budget ${rm(t.budget)}</span></div><div class="mute" style="margin-top:8px;font-size:12px;color:var(--ink);opacity:.7">📋 Planned ${rm(C.plan)} · ${C.plan>t.budget?'over budget by '+rm(C.plan-t.budget):'under budget by '+rm(t.budget-C.plan)}</div></div>
  <form class="card row" data-f="bud"><div class="grow"><label style="margin-top:0">🎯 Trip budget (RM)</label><input type="number" name="budget" value="${t.budget}" min="0" step="any" required></div><button class="btn ghost" style="margin-top:20px">Update</button></form>
  ${by.length?`<div class="card"><h3>📊 By category</h3>${donut(by,s)}<div>${by.map(([c,v],i)=>`<div class="lr" style="--d:${(.9+i*.07).toFixed(2)}s"><i class="dot" style="background:${catC(c)}"></i><div class="ico" style="background:${catC(c)}40">${catE(c)}</div><span class="grow nm">${esc(c)}</span><span class="pc">${Math.round(v/s*100)}%</span><b class="am" data-n="${v}">${rm(v)}</b></div>`).join('')}</div></div>`:''}
  <form class="card" data-f="exp"><h3>🧾 Add expense</h3><label>✏️ What for?</label><input name="label" placeholder="Dinner at the night market" required>
@@ -484,7 +485,7 @@ function infoPage(){
  const two=(x,y)=>`<div class="two">${x}${y}</div>`,h=s=>`<h3 style="margin-top:18px">${s}</h3>`;
  let b;
  if(ty==='flight')b=`<label style="margin-top:0">Direction</label><select name="dir"><option value="outbound">Outbound</option><option value="return" ${v.dir==='return'?'selected':''}>Return</option></select>${two(f('Airline','airline','text','Malaysia Airlines',1),f('Flight no.','fno','text','MH52'))}${two(f('From','from','text','KUL'),f('To','to','text','KIX'))}${h('Departure')}${two(f('Date','ddate','date','',1),f('Time','dtime','time','',1))}${h('Arrival')}${two(f('Date','adate','date'),f('Time','atime','time'))}${f('Cost per pax (RM)','cost','number','622.53')}`;
- else if(ty==='hotel')b=`${f('Hotel name','title','text','Machiya Rose Stay',1)}${f('Address / area','addr','text','Gion, Kyoto')}${h('Check-in')}${two(f('Date','cin','date','',1),f('Time','cintime','time'))}${h('Check-out')}${two(f('Date','cout','date','',1),f('Time','couttime','time'))}${f('Total cost (RM)','cost','number','1200')}`;
+ else if(ty==='hotel')b=`${f('Hotel name','title','text','Machiya Rose Stay',1)}${f('Address / area','addr','text','Gion, Kyoto')}${h('Check-in')}${two(f('Date','cin','date','',1),f('Time','cintime','time'))}${h('Check-out')}${two(f('Date','cout','date','',1),f('Time','couttime','time'))}${f('Total spent (RM)','cost','number','1200')}`;
  else b=`${f('Transport','title','text','Haruka Express',1)}${two(f('From','from'),f('To','to'))}${two(f('Date','ddate','date'),f('Time','dtime','time'))}${f('Cost per pax (RM)','cost','number','73')}`;
  return`<div class="row" style="margin-bottom:10px"><button class="x" data-a="backi" aria-label="Back">←</button><h2 style="margin:0">${a?'Edit booking':'Add booking'}</h2></div>
  ${a?'':`<div class="days">${['flight','hotel','transport'].map(k=>`<button class="chip ${k===ty?'on':''}" data-a="itype" data-t="${k}">${ICON[k]} ${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`}
@@ -619,7 +620,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 62 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 63 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -945,7 +946,7 @@ async function exportSummary(id){
   const mc=document.createElement('canvas').getContext('2d');
   const dayN=nd(t),spentT=spent(t),left=t.budget-spentT,pct=t.budget?spentT/t.budget*100:0;
   const names=[...new Set([...allCats().map(c=>c.n),...t.exp.map(e=>e.cat)])];
-  const C=costs(t),by=C.by,byE=names.map(c=>[c,t.exp.filter(e=>e.cat===c).reduce((a,e)=>a+e.amt,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),spE=t.exp.reduce((a,e)=>a+e.amt,0);
+  const C=costs(t),by=C.by,byE=names.map(c=>[c,t.exp.filter(e=>e.cat===c).reduce((a,e)=>a+e.amt,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),spE=t.exp.reduce((a,e)=>a+e.amt,0),PT=C.plan,pLeft=t.budget-PT;
   let nP=0,fee=0,busy=[0,-1];
   for(let i=0;i<dayN;i++){const L=t.days[i]||[];nP+=L.length;fee+=L.reduce((x,a)=>x+(a.fee||0),0);if(L.length>busy[1])busy=[i,L.length]}
   const pk=t.pack.length?Math.round(t.pack.filter(x=>x.c).length/t.pack.length*100):0;
@@ -970,38 +971,46 @@ async function exportSummary(id){
    let px=M+36;[t.done?'✅ Completed':'🧳 Trip',dayN+' day'+(dayN>1?'s':''),nP+' place'+(nP===1?'':'s')].forEach(sx=>{c.font='700 21px '+SANS;const w=c.measureText(sx).width+32;c.fillStyle=K.chip;rrp(c,px,y+182,w,44,22);c.fill();c.fillStyle=ROSE;c.fillText(sx,px+16,y+211);px+=w+10});
    c.shadowColor='transparent';c.shadowBlur=0}}]});
   // KPIs
-  const kp=[['💰','Total budget',money(t.budget),INK],['💸','Real total cost',money(spentT),INK],[left>=0?'🪙':'⚠️',left>=0?'Remaining':'Over budget',money(Math.abs(left)),left>=0?ROSE:'#d9534f'],['📆','Average per day',money(dayN?spentT/dayN:0),INK],['📍','Places planned',String(nP),INK],['🧳','Packed',pk+'%',INK]];
+  const kp=[['💰','Total budget',money(t.budget),INK],['📋','Planned cost',money(PT),INK],['💸','Spent so far',money(spentT),INK],[left>=0?'🪙':'⚠️',left>=0?'Budget left':'Over budget',money(Math.abs(left)),left>=0?ROSE:'#d9534f'],[pLeft>=0?'✨':'📌',pLeft>=0?'Plan under budget':'Plan over budget',money(Math.abs(pLeft)),pLeft>=0?INK:'#d9534f'],['🧳','Packed',pk+'%',INK]];
   const kw=(CW-36)/3;
   G.push({gap:22,items:[{h:262,draw:(c,y)=>{kp.forEach(([e,l,v,col],i)=>{const x=M+(i%3)*(kw+18),yy=y+Math.floor(i/3)*140;card(c,x,yy,kw,122,26);T_(c,e+' '+l,x+24,yy+42,'700 21px '+SANS,MUTE);T_(c,fit(c,v,kw-48,'800 36px '+SANS),x+24,yy+92,'800 36px '+SANS,col)})}}]});
   // highlights
   const hl=[];
-  if(by.length)hl.push('🏆  Biggest category: '+by[0][0]+' ('+money(by[0][1])+' · '+Math.round(by[0][1]/spentT*100)+'%)');
-  {const allI=[];Object.values(t.days).forEach(L=>(L||[]).forEach(a=>{if(+a.fee>0)allI.push([a.title||'',+a.fee])}));(t.plan||[]).forEach(i=>allI.push([i.label,+i.amt||0]));t.exp.forEach(e=>allI.push([e.label,e.amt]));if(allI.length){const mx=allI.reduce((a,e)=>e[1]>a[1]?e:a);hl.push('💎  Biggest single cost: '+mx[0]+' ('+money(mx[1])+')')}}
+  if(by.length)hl.push('🏆  Biggest planned category: '+by[0][0]+' ('+money(by[0][1])+' · '+Math.round(by[0][1]/PT*100)+'%)');
+  {const allI=[];Object.values(t.days).forEach(L=>(L||[]).forEach(a=>{if(+a.fee>0)allI.push([a.title||'',+a.fee])}));(t.plan||[]).forEach(i=>allI.push([i.label,+i.amt||0]));if(allI.length){const mx=allI.reduce((a,e)=>e[1]>a[1]?e:a);hl.push('💎  Biggest planned cost: '+mx[0]+' ('+money(mx[1])+')')}}
   if(busy[1]>0)hl.push('🗓  Busiest day: Day '+(busy[0]+1)+' with '+busy[1]+' place'+(busy[1]===1?'':'s'));
-  hl.push(left>=0?'✨  '+money(left)+' under budget':'📌  '+money(-left)+' over budget');
+  hl.push('💸  Spent so far: '+money(spentT)+' ('+Math.round(pct)+'% of budget)');
+  hl.push(pLeft>=0?'✨  Planned cost is '+money(pLeft)+' under budget':'📌  Planned cost is '+money(-pLeft)+' over budget');
   G.push({gap:34,items:[{h:84+hl.length*46,draw:(c,y)=>{card(c,M,y,CW,64+hl.length*46,26);T_(c,'Highlights',M+28,y+46,'800 26px '+SANS,INK);hl.forEach((x,i)=>T_(c,fit(c,x,CW-56,'600 23px '+SANS),M+28,y+94+i*46,'600 23px '+SANS,INK))}}]});
   // budget overview
   const rows=by.length,legH=rows*46,dh=Math.max(400,legH+60);
-  const bo=[section('📊','Budget overview',money(spentT)+' of '+money(t.budget)),
-   {h:196,draw:(c,y)=>{card(c,M,y,CW,176,26);T_(c,'Budget vs real total cost',M+28,y+44,'700 22px '+SANS,MUTE);T_(c,Math.round(pct)+'%',PW-M-28,y+48,'800 34px '+SANS,pct>100?'#d9534f':ROSE,'right');
-    const BW=CW-56,den=Math.max(t.budget,spentT)||1;c.fillStyle=K.soft;rrp(c,M+28,y+68,BW,26,13);c.fill();
-    c.save();rrp(c,M+28,y+68,BW,26,13);c.clip();let sx=M+28;[[C.it,ROSE],[C.pl,K.hA],[C.ac,INK]].forEach(([v,col])=>{const w=BW*v/den;if(w>0){c.fillStyle=col;c.fillRect(sx,y+68,w,26);sx+=w}});c.restore();
-    if(spentT>t.budget&&t.budget>0){c.fillStyle='#d9534f';c.fillRect(M+28+BW*t.budget/den-2,y+62,4,38)}
-    let lx=M+28;[['Itinerary',C.it,ROSE],['Other planned',C.pl,K.hA],['Logged',C.ac,INK]].forEach(([l,v,col])=>{c.fillStyle=col;c.beginPath();c.arc(lx+8,y+121,8,0,7);c.fill();const tx=l+' '+money(v);T_(c,tx,lx+24,y+128,'600 19px '+SANS,INK);c.font='600 19px '+SANS;lx+=24+c.measureText(tx).width+28});
-    T_(c,'Total cost '+money(spentT)+'  of  '+money(t.budget),M+28,y+160,'800 21px '+SANS,INK);T_(c,(left>=0?'Left ':'Over by ')+money(Math.abs(left)),PW-M-28,y+160,'800 21px '+SANS,left>=0?INK:'#d9534f','right')}}];
+  const bo=[section('📊','Budget overview',money(PT)+' planned of '+money(t.budget)),
+   {h:236,draw:(c,y)=>{card(c,M,y,CW,216,26);T_(c,'Planned cost vs budget',M+28,y+44,'700 22px '+SANS,MUTE);const pp=t.budget?PT/t.budget*100:0;T_(c,Math.round(pp)+'%',PW-M-28,y+48,'800 34px '+SANS,pp>100?'#d9534f':ROSE,'right');
+    const BW=CW-56,den=Math.max(t.budget,PT)||1;c.fillStyle=K.soft;rrp(c,M+28,y+68,BW,26,13);c.fill();
+    c.save();rrp(c,M+28,y+68,BW,26,13);c.clip();let sx=M+28;[[C.it,ROSE],[C.pl,K.hA]].forEach(([v,col])=>{const w=BW*v/den;if(w>0){c.fillStyle=col;c.fillRect(sx,y+68,w,26);sx+=w}});c.restore();
+    if(PT>t.budget&&t.budget>0){c.fillStyle='#d9534f';c.fillRect(M+28+BW*t.budget/den-2,y+62,4,38)}
+    let lx=M+28;[['Itinerary',C.it,ROSE],['Other planned',C.pl,K.hA]].forEach(([l,v,col])=>{c.fillStyle=col;c.beginPath();c.arc(lx+8,y+121,8,0,7);c.fill();const tx=l+' '+money(v);T_(c,tx,lx+24,y+128,'600 19px '+SANS,INK);c.font='600 19px '+SANS;lx+=24+c.measureText(tx).width+28});
+    T_(c,'Planned '+money(PT)+'  of  '+money(t.budget),M+28,y+160,'800 21px '+SANS,INK);T_(c,(pLeft>=0?'Under by ':'Over by ')+money(Math.abs(pLeft)),PW-M-28,y+160,'800 21px '+SANS,pLeft>=0?INK:'#d9534f','right');
+    T_(c,'Spent so far',M+28,y+196,'700 20px '+SANS,MUTE);const sw=340,sx0=M+220,sp=t.budget?Math.min(100,spentT/t.budget*100):0;c.fillStyle=K.soft;rrp(c,sx0,y+181,sw,16,8);c.fill();if(sp>0){c.fillStyle=INK;rrp(c,sx0,y+181,Math.max(16,sw*sp/100),16,8);c.fill()}
+    T_(c,money(spentT)+' · '+Math.round(pct)+'% of budget',PW-M-28,y+196,'800 21px '+SANS,INK,'right')}}];
   if(by.length)bo.push({h:dh+20,draw:(c,y)=>{
     card(c,M,y,CW,dh,26);
     const cx=M+210,cy=y+dh/2,R=165,r0=98;let a0=-Math.PI/2;
-    by.forEach(([cn,v],i)=>{const f=v/spentT,a1=a0+f*Math.PI*2,col=catC(cn);c.beginPath();if(f>=.9995){c.arc(cx,cy,R,0,Math.PI*2);c.arc(cx,cy,r0,0,Math.PI*2,true)}else{c.arc(cx,cy,R,a0,a1);c.arc(cx,cy,r0,a1,a0,true);c.closePath()}c.fillStyle=col;c.fill('evenodd');c.strokeStyle=K.card;c.lineWidth=3;c.stroke();
+    by.forEach(([cn,v],i)=>{const f=v/PT,a1=a0+f*Math.PI*2,col=catC(cn);c.beginPath();if(f>=.9995){c.arc(cx,cy,R,0,Math.PI*2);c.arc(cx,cy,r0,0,Math.PI*2,true)}else{c.arc(cx,cy,R,a0,a1);c.arc(cx,cy,r0,a1,a0,true);c.closePath()}c.fillStyle=col;c.fill('evenodd');c.strokeStyle=K.card;c.lineWidth=3;c.stroke();
      if(f>=.06){const m=(a0+a1)/2,rr=(R+r0)/2;T_(c,Math.round(f*100)+'%',cx+rr*Math.cos(m),cy+rr*Math.sin(m)+8,'800 22px '+SANS,'#fff','center')}a0=a1});
-    T_(c,'Total cost',cx,cy-6,'600 20px '+SANS,MUTE,'center');T_(c,fit(c,money(spentT),176,'800 23px '+SANS),cx,cy+28,'800 23px '+SANS,INK,'center');
+    T_(c,'Planned cost',cx,cy-6,'600 20px '+SANS,MUTE,'center');T_(c,fit(c,money(PT),176,'800 23px '+SANS),cx,cy+28,'800 23px '+SANS,INK,'center');
     const lx=M+440,top=y+(dh-legH)/2;
-    by.forEach(([cn,v],i)=>{const yy=top+i*46;c.fillStyle=catC(cn);c.beginPath();c.arc(lx,yy+23,9,0,7);c.fill();T_(c,catE(cn),lx+24,yy+31,'26px '+SANS,INK);T_(c,fit(c,cn,230,'700 23px '+SANS),lx+66,yy+31,'700 23px '+SANS,INK);T_(c,Math.round(v/spentT*100)+'%',lx+420,yy+31,'600 21px '+SANS,MUTE,'right');T_(c,money(v),M+CW-28,yy+31,'800 23px '+SANS,INK,'right')})}});
+    by.forEach(([cn,v],i)=>{const yy=top+i*46;c.fillStyle=catC(cn);c.beginPath();c.arc(lx,yy+23,9,0,7);c.fill();T_(c,catE(cn),lx+24,yy+31,'26px '+SANS,INK);T_(c,fit(c,cn,230,'700 23px '+SANS),lx+66,yy+31,'700 23px '+SANS,INK);T_(c,Math.round(v/PT*100)+'%',lx+420,yy+31,'600 21px '+SANS,MUTE,'right');T_(c,money(v),M+CW-28,yy+31,'800 23px '+SANS,INK,'right')})}});
   else bo.push({h:100,draw:(c,y)=>{T_(c,'🫙 No expenses were recorded for this trip',M+8,y+40,'italic 22px '+SANS,MUTE)}});
-  G.push({gap:34,items:bo});
+  {const cn2=[...new Set([...by.map(x=>x[0]),...C.byA.map(x=>x[0])])];if(cn2.length){const pm=Object.fromEntries(by),am=Object.fromEntries(C.byA),mx=Math.max(...cn2.map(k=>Math.max(pm[k]||0,am[k]||0)),1),rh=78,ch=70+cn2.length*rh;
+   bo.push({h:ch+16,draw:(c,y)=>{card(c,M,y,CW,ch,26);T_(c,'Planned vs spent by category',M+28,y+44,'800 24px '+SANS,INK);
+    c.fillStyle=ROSE;c.fillRect(M+CW-330,y+28,16,16);T_(c,'Planned',M+CW-308,y+43,'600 19px '+SANS,MUTE);c.fillStyle=INK;c.fillRect(M+CW-190,y+28,16,16);T_(c,'Spent',M+CW-168,y+43,'600 19px '+SANS,MUTE);
+    cn2.forEach((k,i2)=>{const yy=y+66+i2*rh,bx=M+250,bw=CW-250-210;T_(c,catE(k)+' '+k,M+28,yy+34,'700 22px '+SANS,INK);
+     [[pm[k]||0,ROSE,0],[am[k]||0,INK,1]].forEach(([v,col,j2])=>{const b2=yy+6+j2*26;c.fillStyle=K.soft;rrp(c,bx,b2,bw,18,9);c.fill();if(v>0){c.fillStyle=col;rrp(c,bx,b2,Math.max(18,bw*v/mx),18,9);c.fill()}T_(c,money(v),M+CW-28,b2+16,(j2?'700':'800')+' 20px '+SANS,j2?MUTE:INK,'right')})})}})}}
+  G.push({gap:34,flow:1,items:bo});
   // itinerary
-  G.push({gap:10,items:[section('🗺️','Itinerary',nP+' place'+(nP===1?'':'s'))]});
-  {const KIT=itinKit(t,{M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,noOut:1,sk:(typeof th!=='undefined'?th.sk:sk)});KIT.days.forEach(parts=>G.push({gap:26,flow:1,items:parts}));const tp=KIT.totals();if(tp.length)G.push({gap:30,items:tp})}
+  const itinSec=section('🗺️','Itinerary',nP+' place'+(nP===1?'':'s'));
+  {const KIT=itinKit(t,{M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,noOut:1,sk:(typeof th!=='undefined'?th.sk:sk)});KIT.days.forEach((parts,di)=>G.push({gap:26,flow:1,items:di===0?[itinSec,...parts]:parts}));const tp=KIT.totals();if(tp.length)G.push({gap:30,items:tp})}
   // bookings
   const bkL=i=>{const L=[];if(i.detail)L.push(i.detail);if(i.airline||i.fno)L.push(((i.airline||'')+' '+(i.fno||'')).trim());if(i.from&&i.to)L.push(i.from+' → '+i.to);if(i.ddate)L.push('Departs '+fd(i.ddate)+(i.dtime?' · '+t12(i.dtime):''));if(i.adate||i.atime)L.push('Arrives '+(i.adate?fd(i.adate):'')+(i.atime?' · '+t12(i.atime):''));if(i.addr)L.push(i.addr);if(i.cin)L.push('Check-in '+fd(i.cin)+(i.cintime?' · '+t12(i.cintime):''));if(i.cout)L.push('Check-out '+fd(i.cout)+(i.couttime?' · '+t12(i.couttime):''));if(i.cost)L.push((i.type==='hotel'?'Total RM ':'Cost per pax RM ')+(+i.cost||0).toFixed(2));if(i.ref)L.push('Booking ref '+i.ref);if(i.note)String(i.note).split(/(?<=\.)(?<!\b(?:incl|approx|est|vs|etc)\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>L.push(x));return L};
   if(t.info.length){const its=[section('🎫','Bookings',t.info.length+' booked')];
@@ -1233,12 +1242,14 @@ function ynMigrate(){
  yn9();
  yn10();
  yn11();
+ yn12();
 }
 ynMigrate();
 
-function yn11(){
- if(!S||S.yn11)return;S.yn11=1;
- try{S.trips.filter(t=>/yunnan/i.test(t.dest)&&!t.done).forEach(t=>{t.exp=(t.exp||[]).filter(e=>!(/^Return flight \+ 20 kg baggage/.test(e.label||'')&&Math.abs(e.amt-1245.06)<.01))})}catch(e){console.error('yn11',e)}
+function yn11(){if(!S||S.yn11)return;S.yn11=1}
+function yn12(){
+ if(!S||S.yn12)return;S.yn12=1;
+ try{S.trips.filter(t=>/yunnan/i.test(t.dest)&&!t.done).forEach(t=>{t.exp=t.exp||[];if(!t.exp.some(e=>/^Return flight \+ 20 kg baggage/.test(e.label||'')))t.exp.push({id:uid(),cat:'Flights',label:'Return flight + 20 kg baggage (booked)',amt:1245.06})})}catch(e){console.error('yn12',e)}
 }
 function yn10(){
  if(!S||S.yn10)return;S.yn10=1;
