@@ -229,7 +229,15 @@ if(!S||!S.trips)S=seed();
 const save=()=>{try{localStorage.setItem(UK,JSON.stringify(S))}catch(e){}};
 const T=()=>S.trips.find(t=>t.id===S.cur);
 const nd=t=>Math.max(1,Math.min(14,Math.round((D(t.end)-D(t.start))/864e5)+1));
-const spent=t=>t.exp.reduce((s,e)=>s+e.amt,0);
+const FOODRX=/lunch|dinner|breakfast|brunch|supper|meal|food|eat|restaurant|cafe|café|market|hotpot|snack/i;
+function itCat(a){const k=a.kind||'place';if(k==='trip')return a.mode==='plane'||/flight|penerbangan/i.test(a.title||'')?'Flights':'Transport';if(k==='stay')return'Stay';return FOODRX.test(a.title||'')?'Food':'Activities'}
+function planCat(i){if(i.cat)return i.cat;const l=i.label||'';return/didi|taxi|transport|grab|train/i.test(l)?'Transport':/ticket|entrance|tour/i.test(l)?'Activities':/food|meal/i.test(l)?'Food':'Other'}
+function costs(t){const by={};const add=(c,v)=>{if(v>0)by[c]=(by[c]||0)+v};let it=0,pl=0,ac=0;
+ Object.values(t.days||{}).forEach(L=>(L||[]).forEach(a=>{const f=+a.fee||0;if(f>0){it+=f;add(itCat(a),f)}}));
+ (t.plan||[]).forEach(i=>{const v=+i.amt||0;pl+=v;add(planCat(i),v)});
+ (t.exp||[]).forEach(e=>{ac+=e.amt;add(e.cat,e.amt)});
+ return{it,pl,ac,total:it+pl+ac,by:Object.entries(by).sort((a,b)=>b[1]-a[1])}}
+const spent=t=>costs(t).total;
 function toast(m){const t=$('#toast');t.textContent=m;t.className='s';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',1800)}
 const act=()=>S.trips.filter(t=>!t.done),arch=()=>S.trips.filter(t=>t.done);
 const upcoming=()=>S.trips.filter(t=>!t.done&&D(t.end)>=D(plus(0))).sort((a,b)=>D(a.start)-D(b.start));
@@ -289,7 +297,7 @@ function donut(by,s){
   bub+=`<div class="bub" style="left:${(bx/3).toFixed(2)}%;top:${(py/3).toFixed(2)}%;border-color:${col};--d:${(.5+i*.08).toFixed(2)}s">${catE(c)}</div>`;
   if(f>=.07){const[lx,ly]=pt(r+15,mid);lab+=`<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="central">${Math.round(f*100)}%</text>`}
   a0=a1});
- return`<div class="dn"><svg viewBox="0 0 300 300" role="img" aria-label="Spending by category"><defs><mask id="dm" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300"><circle class="dmask" cx="150" cy="150" r="87" fill="none" stroke="#fff" stroke-width="54" pathLength="1" transform="rotate(-90 150 150)"/></mask></defs><g mask="url(#dm)" style="stroke:var(--card);stroke-width:2.5;stroke-linejoin:round">${paths}</g><g class="dl">${lab}</g></svg>${bub}<div class="dc"><span>Total spent</span><b data-n="${s}">${rm(s)}</b></div></div>`}
+ return`<div class="dn"><svg viewBox="0 0 300 300" role="img" aria-label="Spending by category"><defs><mask id="dm" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="300"><circle class="dmask" cx="150" cy="150" r="87" fill="none" stroke="#fff" stroke-width="54" pathLength="1" transform="rotate(-90 150 150)"/></mask></defs><g mask="url(#dm)" style="stroke:var(--card);stroke-width:2.5;stroke-linejoin:round">${paths}</g><g class="dl">${lab}</g></svg>${bub}<div class="dc"><span>Total cost</span><b data-n="${s}">${rm(s)}</b></div></div>`}
 const CURS=[['MYR','Malaysian ringgit'],['CNY','Chinese yuan'],['JPY','Japanese yen'],['USD','US dollar'],['SGD','Singapore dollar'],['THB','Thai baht'],['KRW','Korean won'],['EUR','Euro'],['GBP','British pound'],['IDR','Indonesian rupiah'],['TWD','Taiwan dollar'],['HKD','Hong Kong dollar'],['AUD','Australian dollar'],['VND','Vietnamese dong'],['INR','Indian rupee'],['AED','UAE dirham'],['TRY','Turkish lira']];
 const FALL={CNY:.59,JPY:.028,USD:4.2,SGD:3.25,THB:.13,KRW:.003,EUR:4.9,GBP:5.6,IDR:.00026,TWD:.135,HKD:.54,AUD:2.75,VND:.00017,INR:.048,AED:1.14,TRY:.1};
 let FX={t:0,r:{}};try{const o=JSON.parse(localStorage.getItem('rose-voyage-fx'));if(o&&o.r)FX=o}catch(e){}
@@ -342,9 +350,9 @@ function plannedCard(t){
 function budget(){
  const t=T();if(!t)return none;const s=spent(t),left=t.budget-s,pc=Math.min(100,s/t.budget*100||0),cats=allCats(),tc=tripCur(t);setTimeout(()=>fetchFx(),0);
  const names=[...new Set([...cats.map(c=>c.n),...t.exp.map(e=>e.cat)])];
- const by=names.map(c=>[c,t.exp.filter(e=>e.cat===c).reduce((a,e)=>a+e.amt,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ const C=costs(t),by=C.by;
  return`${picker()}<h2>💰 Budget</h2><div class="card hero"><div class="mute" style="color:var(--ink);opacity:.7">${left>=0?'🪙 Remaining':'⚠️ Over budget by'}</div><div class="big">${rm(Math.abs(left))}</div>
- <div class="bar" style="margin:10px 0;background:var(--card)"><i style="width:${pc}%;${left<0?'background:#d9534f':''}"></i></div><div class="row sp mute" style="color:var(--ink);opacity:.8"><span>💸 Spent ${rm(s)}</span><span>👛 Total ${rm(t.budget)}</span></div></div>
+ <div class="bar" style="margin:10px 0;background:var(--card)"><i style="width:${pc}%;${left<0?'background:#d9534f':''}"></i></div><div class="row sp mute" style="color:var(--ink);opacity:.8"><span>💸 Total cost ${rm(s)}</span><span>👛 Budget ${rm(t.budget)}</span></div><div class="mute" style="margin-top:8px;font-size:12px;color:var(--ink);opacity:.7">Itinerary ${rm(C.it)} · Other planned ${rm(C.pl)} · Logged ${rm(C.ac)}</div></div>
  <form class="card row" data-f="bud"><div class="grow"><label style="margin-top:0">🎯 Trip budget (RM)</label><input type="number" name="budget" value="${t.budget}" min="0" step="any" required></div><button class="btn ghost" style="margin-top:20px">Update</button></form>
  ${by.length?`<div class="card"><h3>📊 By category</h3>${donut(by,s)}<div>${by.map(([c,v],i)=>`<div class="lr" style="--d:${(.9+i*.07).toFixed(2)}s"><i class="dot" style="background:${catC(c)}"></i><div class="ico" style="background:${catC(c)}40">${catE(c)}</div><span class="grow nm">${esc(c)}</span><span class="pc">${Math.round(v/s*100)}%</span><b class="am" data-n="${v}">${rm(v)}</b></div>`).join('')}</div></div>`:''}
  <form class="card" data-f="exp"><h3>🧾 Add expense</h3><label>✏️ What for?</label><input name="label" placeholder="Dinner at the night market" required>
@@ -354,7 +362,7 @@ function budget(){
  <div class="card"><h3>🗂️ Your categories</h3><div class="mute" style="margin:2px 0 10px">Add your own, like Coffee or Spa</div><div>${cats.map(c=>`<span class="chip" style="margin:0 6px 8px 0;cursor:default">${c.e} ${esc(c.n)}${c.id?` <button type="button" class="x" style="padding:0 0 0 4px;font-size:13px" data-a="delcat" data-id="${c.id}" aria-label="Remove ${esc(c.n)}">✕</button>`:''}</span>`).join('')}</div>
  <form data-f="cat" style="margin-top:6px"><label>✏️ Name</label><input name="n" maxlength="20" placeholder="Coffee and cafés" required><label>😀 Icon <span class="mute" style="font-weight:400">(scroll for more)</span></label><div class="emg">${CATEM.map((e,i)=>`<label class="em"><input type="radio" name="e" value="${e}" ${i===0?'checked':''} hidden><span>${e}</span></label>`).join('')}</div><button class="btn">➕ Add category</button></form></div>
  <div class="card"><h3>📋 Planned costs <span class="mute" style="font-weight:400">per pax</span></h3>${plannedCard(t)}</div>
- <div class="card"><h3>🛍️ Expenses</h3>${t.exp.length?t.exp.map(e=>`<div class="act"><div class="grow"><div>${esc(e.label)}</div><div class="mute">${catE(e.cat)} ${esc(e.cat)}</div></div><div style="text-align:right"><b>${rm(e.amt)}</b>${e.cur&&e.cur!=='MYR'?`<div class="mute" style="font-size:12px">${(+e.orig).toLocaleString('en-MY',{maximumFractionDigits:2})} ${e.cur}</div>`:''}</div><button class="x" data-a="delexp" data-id="${e.id}" aria-label="Delete">✕</button></div>`).join(''):'<div class="empty">🫙 No expenses logged.</div>'}</div>`}
+ <div class="card"><h3>🛍️ Expenses you logged</h3>${t.exp.length?t.exp.map(e=>`<div class="act"><div class="grow"><div>${esc(e.label)}</div><div class="mute">${catE(e.cat)} ${esc(e.cat)}</div></div><div style="text-align:right"><b>${rm(e.amt)}</b>${e.cur&&e.cur!=='MYR'?`<div class="mute" style="font-size:12px">${(+e.orig).toLocaleString('en-MY',{maximumFractionDigits:2})} ${e.cur}</div>`:''}</div><button class="x" data-a="delexp" data-id="${e.id}" aria-label="Delete">✕</button></div>`).join(''):'<div class="empty">🫙 No expenses logged.</div>'}</div>`}
 
 function pack(){
  const t=T();if(!t)return none;const dn=t.pack.filter(x=>x.c).length,p=t.pack.length?Math.round(dn/t.pack.length*100):0;
@@ -611,7 +619,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 61 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 62 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -713,14 +721,14 @@ async function makePdf(cvs,bg){
  return new Blob(parts,{type:'application/pdf'})}
 function noteLines(mc,a,w){const o=[];mc.font='600 22px Arial,Helvetica,sans-serif';
  const add=(t,bul)=>wrapT(mc,t,w-(bul?20:0),6).forEach((l,i)=>o.push({t:l,b:bul&&i===0,c:bul&&i>0}));
-  if(a.note)String(a.note).split(/(?<=\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>add(x,1));
+  if(a.note)String(a.note).split(/(?<=\.)(?<!\b(?:incl|approx|est|vs|etc)\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>add(x,1));
  return o}
 function itinKit(t,E){const {M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,sk}=E;const SK=SKM[sk]||SKM.x;
   const days=[];
   const money2=v=>'RM '+(Math.round(v*100)/100).toLocaleString('en-MY',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2});
   const COLS=[['TIME',226],['DETAILS / ACTIVITIES',478],['DISTANCE',124],['EST. TIME',132],['COST / PAX',130]],CX=[];{let x=M;COLS.forEach(c=>{CX.push(x);x+=c[1]})}
   const DW=COLS[1][1]-28;
-  const noteB=(a)=>{const o=[];mc.font='600 20px '+SANS;if(a.note)String(a.note).split(/(?<=\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>wrapT(mc,x,DW-18,8).forEach((l,i)=>o.push({t:l,b:!i})));return o};
+  const noteB=(a)=>{const o=[];mc.font='600 20px '+SANS;if(a.note)String(a.note).split(/(?<=\.)(?<!\b(?:incl|approx|est|vs|etc)\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>wrapT(mc,x,DW-18,8).forEach((l,i)=>o.push({t:l,b:!i})));return o};
   let tripCost=0,flCost=0;const dayCosts=[];const isFl=a=>a.mode==='plane'||/flight|penerbangan|\bfly\b/i.test(a.title||'');
   for(let i=0;i<dayN;i++){
    const L=(t.days[i]||[]).slice().sort((a,b)=>a.time.localeCompare(b.time));
@@ -728,7 +736,7 @@ function itinKit(t,E){const {M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,sk}=E;const SK=SK
    const dayCost=L.reduce((x,a)=>x+(a.fee||0),0);tripCost+=dayCost;flCost+=L.filter(isFl).reduce((x,a)=>x+(a.fee||0),0);if(dayCost>0)dayCosts.push([i,dd,dayCost]);
    const parts=[];
    parts.push({h:72,draw:(c,y)=>{c.font='800 26px '+SANS;const lab='Day '+(i+1),pw=c.measureText(lab).width+84;c.fillStyle=ROSE;rrp(c,M,y,pw,52,26);c.fill();em(c,K.day||'🌸',M+30,y+27,24);c.fillStyle=K.onRose;c.fillText(lab,M+54,y+36);const ds=dd.toLocaleDateString('en-MY',{weekday:'long',day:'numeric',month:'long',year:'numeric'});c.font='700 23px '+SANS;c.fillStyle=INK;c.fillText(ds,M+pw+18,y+35);const ex=M+pw+18+c.measureText(ds).width+18;c.save();c.strokeStyle=K.hA;c.lineWidth=3;c.lineCap='round';c.setLineDash([1,11]);c.beginPath();c.moveTo(ex,y+26);c.lineTo(M+CW-34,y+26);c.stroke();c.restore();em(c,(K.decor&&K.decor[i%K.decor.length])||'✨',M+CW-16,y+27,24)}});
-   const sn=stayNow(t,i),banners=sn.map(x=>({h:58,draw:(c,y)=>{c.fillStyle=K.soft;c.fillRect(M,y,CW,52);c.strokeStyle=K.line;c.lineWidth=2;c.strokeRect(M,y,CW,52);c.font='700 22px '+SANS;c.fillStyle=INK;c.fillText('🏨 '+(x.out?'Check-out from ':'Staying at ')+x.a.title,M+18,y+34);c.font='600 20px '+SANS;c.fillStyle=MUTE;c.textAlign='right';c.fillText(x.out?'Check-out today'+(x.a.end?' · '+t12(x.a.end):''):'Night '+x.night+' of '+x.nights,M+CW-18,y+34);c.textAlign='left'}}));
+   const sn=stayNow(t,i).filter(x=>!(E.noOut&&x.out)),banners=sn.map(x=>({h:58,draw:(c,y)=>{c.fillStyle=K.soft;c.fillRect(M,y,CW,52);c.strokeStyle=K.line;c.lineWidth=2;c.strokeRect(M,y,CW,52);c.font='700 22px '+SANS;c.fillStyle=INK;c.fillText('🏨 '+(x.out?'Check-out from ':'Staying at ')+x.a.title,M+18,y+34);c.font='600 20px '+SANS;c.fillStyle=MUTE;c.textAlign='right';c.fillText(x.out?'Check-out today'+(x.a.end?' · '+t12(x.a.end):''):'Night '+x.night+' of '+x.nights,M+CW-18,y+34);c.textAlign='left'}}));
    if(!L.length){if(banners.length)banners.forEach(q=>parts.push(q));else parts.push({h:56,draw:(c,y)=>{c.font='italic 22px '+SANS;c.fillStyle=MUTE;c.fillText('🌙 Nothing planned yet',M+8,y+28)}});days.push(parts);continue}
    parts.push({h:50,draw:(c,y)=>{c.fillStyle=K.hA;rrp(c,M,y,CW,50,16);c.fill();c.font='800 18px '+SANS;c.fillStyle=INK;COLS.forEach((cl,k)=>{c.textAlign='center';c.fillText(cl[0],CX[k]+cl[1]/2,y+32)});c.textAlign='left'}});
    banners.forEach(q=>parts.push(q));
@@ -793,7 +801,7 @@ async function exportPng(){
   const pages=[[]],LIM=PH-M;let cy=M;
   const room=()=>LIM-cy,push=it=>{pages[pages.length-1].push({it,y:cy});cy+=it.h},np_=()=>{pages.push([]);cy=M};
   push(hdr);
-  {const bkL=i=>{const L=[];if(i.detail)L.push(i.detail);if(i.from&&i.to&&!String(i.title||'').includes(i.from))L.push(i.from+' → '+i.to);if(i.ddate)L.push('Departs '+fd(i.ddate)+(i.dtime?' · '+t12(i.dtime):'')+((i.adate||i.atime)?'  →  Arrives '+(i.adate&&i.adate!==i.ddate?fd(i.adate):'')+(i.atime?' '+t12(i.atime):''):''));if(i.addr)L.push(i.addr);if(i.cin)L.push('Check-in '+fd(i.cin)+(i.cintime?' · '+t12(i.cintime):''));if(i.cout)L.push('Check-out '+fd(i.cout)+(i.couttime?' · '+t12(i.couttime):''));if(i.cost)L.push((i.type==='hotel'?'Total RM ':'Cost per pax RM ')+(+i.cost||0).toFixed(2));if(i.ref)L.push('Booking ref '+i.ref);if(i.note)String(i.note).split(/(?<=\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>L.push(x));return L};
+  {const bkL=i=>{const L=[];if(i.detail)L.push(i.detail);if(i.from&&i.to&&!String(i.title||'').includes(i.from))L.push(i.from+' → '+i.to);if(i.ddate)L.push('Departs '+fd(i.ddate)+(i.dtime?' · '+t12(i.dtime):'')+((i.adate||i.atime)?'  →  Arrives '+(i.adate&&i.adate!==i.ddate?fd(i.adate):'')+(i.atime?' '+t12(i.atime):''):''));if(i.addr)L.push(i.addr);if(i.cin)L.push('Check-in '+fd(i.cin)+(i.cintime?' · '+t12(i.cintime):''));if(i.cout)L.push('Check-out '+fd(i.cout)+(i.couttime?' · '+t12(i.couttime):''));if(i.cost)L.push((i.type==='hotel'?'Total RM ':'Cost per pax RM ')+(+i.cost||0).toFixed(2));if(i.ref)L.push('Booking ref '+i.ref);if(i.note)String(i.note).split(/(?<=\.)(?<!\b(?:incl|approx|est|vs|etc)\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>L.push(x));return L};
    if(t.info.length){
     const ad=it=>{if(it.h>room())np_();push(it)};cy+=4;ad({h:64,draw:(c,y)=>{c.font='800 30px '+SANS;c.fillStyle=INK;c.fillText('🎫 Bookings & reminders',M,y+36);c.font='600 21px '+SANS;c.fillStyle=MUTE;c.fillText(t.info.length+' booking'+(t.info.length>1?'s':'')+' · keep these handy',M+420,y+36)}});
     t.info.forEach(i=>{mc.font='700 25px '+SANS;const tl=wrapT(mc,(ICON[i.type]||'🎫')+' '+(i.title||''),CW-60,3);mc.font='600 21px '+SANS;const bl=[];bkL(i).forEach(x=>wrapT(mc,x,CW-60-20,6).forEach((l,k)=>bl.push({t:l,b:!k})));
@@ -937,11 +945,11 @@ async function exportSummary(id){
   const mc=document.createElement('canvas').getContext('2d');
   const dayN=nd(t),spentT=spent(t),left=t.budget-spentT,pct=t.budget?spentT/t.budget*100:0;
   const names=[...new Set([...allCats().map(c=>c.n),...t.exp.map(e=>e.cat)])];
-  const by=names.map(c=>[c,t.exp.filter(e=>e.cat===c).reduce((a,e)=>a+e.amt,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const C=costs(t),by=C.by,byE=names.map(c=>[c,t.exp.filter(e=>e.cat===c).reduce((a,e)=>a+e.amt,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),spE=t.exp.reduce((a,e)=>a+e.amt,0);
   let nP=0,fee=0,busy=[0,-1];
   for(let i=0;i<dayN;i++){const L=t.days[i]||[];nP+=L.length;fee+=L.reduce((x,a)=>x+(a.fee||0),0);if(L.length>busy[1])busy=[i,L.length]}
   const pk=t.pack.length?Math.round(t.pack.filter(x=>x.c).length/t.pack.length*100):0;
-  const money=n=>'RM '+(+n).toLocaleString('en-MY',{minimumFractionDigits:0,maximumFractionDigits:2});
+  const money=n=>'RM '+(+n).toLocaleString('en-MY',{minimumFractionDigits:(Math.round(+n*100)%100?2:0),maximumFractionDigits:2});
   const fit=(c,str,w,font)=>{c.font=font;return wrapT(c,str,w,1)[0]};
   const T_=(c,str,x,y,font,col,al)=>{c.font=font;c.fillStyle=col;c.textAlign=al||'left';c.fillText(str,x,y);c.textAlign='left'};
   const card=(c,x,y,w,h,r)=>{c.save();c.shadowColor=K.shadow;c.shadowBlur=16;c.shadowOffsetY=5;c.fillStyle=K.card;rrp(c,x,y,w,h,r||26);c.fill();c.restore();c.strokeStyle=K.line;c.lineWidth=2;rrp(c,x,y,w,h,r||26);c.stroke()};
@@ -962,52 +970,68 @@ async function exportSummary(id){
    let px=M+36;[t.done?'✅ Completed':'🧳 Trip',dayN+' day'+(dayN>1?'s':''),nP+' place'+(nP===1?'':'s')].forEach(sx=>{c.font='700 21px '+SANS;const w=c.measureText(sx).width+32;c.fillStyle=K.chip;rrp(c,px,y+182,w,44,22);c.fill();c.fillStyle=ROSE;c.fillText(sx,px+16,y+211);px+=w+10});
    c.shadowColor='transparent';c.shadowBlur=0}}]});
   // KPIs
-  const kp=[['💰','Total budget',money(t.budget),INK],['💸','Total spent',money(spentT),INK],[left>=0?'🪙':'⚠️',left>=0?'Remaining':'Over budget',money(Math.abs(left)),left>=0?ROSE:'#d9534f'],['📆','Average per day',money(dayN?spentT/dayN:0),INK],['📍','Places planned',String(nP),INK],['🧳','Packed',pk+'%',INK]];
+  const kp=[['💰','Total budget',money(t.budget),INK],['💸','Real total cost',money(spentT),INK],[left>=0?'🪙':'⚠️',left>=0?'Remaining':'Over budget',money(Math.abs(left)),left>=0?ROSE:'#d9534f'],['📆','Average per day',money(dayN?spentT/dayN:0),INK],['📍','Places planned',String(nP),INK],['🧳','Packed',pk+'%',INK]];
   const kw=(CW-36)/3;
   G.push({gap:22,items:[{h:262,draw:(c,y)=>{kp.forEach(([e,l,v,col],i)=>{const x=M+(i%3)*(kw+18),yy=y+Math.floor(i/3)*140;card(c,x,yy,kw,122,26);T_(c,e+' '+l,x+24,yy+42,'700 21px '+SANS,MUTE);T_(c,fit(c,v,kw-48,'800 36px '+SANS),x+24,yy+92,'800 36px '+SANS,col)})}}]});
   // highlights
   const hl=[];
-  if(by.length)hl.push('🏆  Top spending: '+by[0][0]+' ('+money(by[0][1])+' · '+Math.round(by[0][1]/spentT*100)+'%)');
-  if(t.exp.length){const mx=t.exp.reduce((a,e)=>e.amt>a.amt?e:a,t.exp[0]);hl.push('💎  Biggest single expense: '+mx.label+' ('+money(mx.amt)+')')}
+  if(by.length)hl.push('🏆  Biggest category: '+by[0][0]+' ('+money(by[0][1])+' · '+Math.round(by[0][1]/spentT*100)+'%)');
+  {const allI=[];Object.values(t.days).forEach(L=>(L||[]).forEach(a=>{if(+a.fee>0)allI.push([a.title||'',+a.fee])}));(t.plan||[]).forEach(i=>allI.push([i.label,+i.amt||0]));t.exp.forEach(e=>allI.push([e.label,e.amt]));if(allI.length){const mx=allI.reduce((a,e)=>e[1]>a[1]?e:a);hl.push('💎  Biggest single cost: '+mx[0]+' ('+money(mx[1])+')')}}
   if(busy[1]>0)hl.push('🗓  Busiest day: Day '+(busy[0]+1)+' with '+busy[1]+' place'+(busy[1]===1?'':'s'));
-  hl.push(left>=0?'✨  You finished '+money(left)+' under budget':'📌  You went '+money(-left)+' over budget');
+  hl.push(left>=0?'✨  '+money(left)+' under budget':'📌  '+money(-left)+' over budget');
   G.push({gap:34,items:[{h:84+hl.length*46,draw:(c,y)=>{card(c,M,y,CW,64+hl.length*46,26);T_(c,'Highlights',M+28,y+46,'800 26px '+SANS,INK);hl.forEach((x,i)=>T_(c,fit(c,x,CW-56,'600 23px '+SANS),M+28,y+94+i*46,'600 23px '+SANS,INK))}}]});
   // budget overview
   const rows=by.length,legH=rows*46,dh=Math.max(400,legH+60);
   const bo=[section('📊','Budget overview',money(spentT)+' of '+money(t.budget)),
-   {h:150,draw:(c,y)=>{card(c,M,y,CW,130,26);T_(c,'Budget used',M+28,y+44,'700 22px '+SANS,MUTE);T_(c,Math.round(pct)+'%',PW-M-28,y+48,'800 34px '+SANS,pct>100?'#d9534f':ROSE,'right');
-    c.fillStyle=K.soft;rrp(c,M+28,y+68,CW-56,26,13);c.fill();if(pct>0){c.fillStyle=pct>100?'#d9534f':ROSE;rrp(c,M+28,y+68,Math.max(26,(CW-56)*Math.min(100,pct)/100),26,13);c.fill()}
-    T_(c,'Spent '+money(spentT),M+28,y+118,'700 20px '+SANS,INK);T_(c,(left>=0?'Left ':'Over by ')+money(Math.abs(left)),PW-M-28,y+118,'700 20px '+SANS,INK,'right')}}];
+   {h:196,draw:(c,y)=>{card(c,M,y,CW,176,26);T_(c,'Budget vs real total cost',M+28,y+44,'700 22px '+SANS,MUTE);T_(c,Math.round(pct)+'%',PW-M-28,y+48,'800 34px '+SANS,pct>100?'#d9534f':ROSE,'right');
+    const BW=CW-56,den=Math.max(t.budget,spentT)||1;c.fillStyle=K.soft;rrp(c,M+28,y+68,BW,26,13);c.fill();
+    c.save();rrp(c,M+28,y+68,BW,26,13);c.clip();let sx=M+28;[[C.it,ROSE],[C.pl,K.hA],[C.ac,INK]].forEach(([v,col])=>{const w=BW*v/den;if(w>0){c.fillStyle=col;c.fillRect(sx,y+68,w,26);sx+=w}});c.restore();
+    if(spentT>t.budget&&t.budget>0){c.fillStyle='#d9534f';c.fillRect(M+28+BW*t.budget/den-2,y+62,4,38)}
+    let lx=M+28;[['Itinerary',C.it,ROSE],['Other planned',C.pl,K.hA],['Logged',C.ac,INK]].forEach(([l,v,col])=>{c.fillStyle=col;c.beginPath();c.arc(lx+8,y+121,8,0,7);c.fill();const tx=l+' '+money(v);T_(c,tx,lx+24,y+128,'600 19px '+SANS,INK);c.font='600 19px '+SANS;lx+=24+c.measureText(tx).width+28});
+    T_(c,'Total cost '+money(spentT)+'  of  '+money(t.budget),M+28,y+160,'800 21px '+SANS,INK);T_(c,(left>=0?'Left ':'Over by ')+money(Math.abs(left)),PW-M-28,y+160,'800 21px '+SANS,left>=0?INK:'#d9534f','right')}}];
   if(by.length)bo.push({h:dh+20,draw:(c,y)=>{
     card(c,M,y,CW,dh,26);
     const cx=M+210,cy=y+dh/2,R=165,r0=98;let a0=-Math.PI/2;
     by.forEach(([cn,v],i)=>{const f=v/spentT,a1=a0+f*Math.PI*2,col=catC(cn);c.beginPath();if(f>=.9995){c.arc(cx,cy,R,0,Math.PI*2);c.arc(cx,cy,r0,0,Math.PI*2,true)}else{c.arc(cx,cy,R,a0,a1);c.arc(cx,cy,r0,a1,a0,true);c.closePath()}c.fillStyle=col;c.fill('evenodd');c.strokeStyle=K.card;c.lineWidth=3;c.stroke();
      if(f>=.06){const m=(a0+a1)/2,rr=(R+r0)/2;T_(c,Math.round(f*100)+'%',cx+rr*Math.cos(m),cy+rr*Math.sin(m)+8,'800 22px '+SANS,'#fff','center')}a0=a1});
-    T_(c,'Total spent',cx,cy-6,'600 20px '+SANS,MUTE,'center');T_(c,fit(c,money(spentT),176,'800 23px '+SANS),cx,cy+28,'800 23px '+SANS,INK,'center');
+    T_(c,'Total cost',cx,cy-6,'600 20px '+SANS,MUTE,'center');T_(c,fit(c,money(spentT),176,'800 23px '+SANS),cx,cy+28,'800 23px '+SANS,INK,'center');
     const lx=M+440,top=y+(dh-legH)/2;
     by.forEach(([cn,v],i)=>{const yy=top+i*46;c.fillStyle=catC(cn);c.beginPath();c.arc(lx,yy+23,9,0,7);c.fill();T_(c,catE(cn),lx+24,yy+31,'26px '+SANS,INK);T_(c,fit(c,cn,230,'700 23px '+SANS),lx+66,yy+31,'700 23px '+SANS,INK);T_(c,Math.round(v/spentT*100)+'%',lx+420,yy+31,'600 21px '+SANS,MUTE,'right');T_(c,money(v),M+CW-28,yy+31,'800 23px '+SANS,INK,'right')})}});
   else bo.push({h:100,draw:(c,y)=>{T_(c,'🫙 No expenses were recorded for this trip',M+8,y+40,'italic 22px '+SANS,MUTE)}});
   G.push({gap:34,items:bo});
   // itinerary
   G.push({gap:10,items:[section('🗺️','Itinerary',nP+' place'+(nP===1?'':'s'))]});
-  {const KIT=itinKit(t,{M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,sk:(typeof th!=='undefined'?th.sk:sk)});KIT.days.forEach(parts=>G.push({gap:26,flow:1,items:parts}));const tp=KIT.totals();if(tp.length)G.push({gap:30,items:tp})}
+  {const KIT=itinKit(t,{M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,noOut:1,sk:(typeof th!=='undefined'?th.sk:sk)});KIT.days.forEach(parts=>G.push({gap:26,flow:1,items:parts}));const tp=KIT.totals();if(tp.length)G.push({gap:30,items:tp})}
   // bookings
-  const bkL=i=>{const L=[];if(i.detail)L.push(i.detail);if(i.airline||i.fno)L.push(((i.airline||'')+' '+(i.fno||'')).trim());if(i.from&&i.to)L.push(i.from+' → '+i.to);if(i.ddate)L.push('Departs '+fd(i.ddate)+(i.dtime?' · '+t12(i.dtime):''));if(i.adate||i.atime)L.push('Arrives '+(i.adate?fd(i.adate):'')+(i.atime?' · '+t12(i.atime):''));if(i.addr)L.push(i.addr);if(i.cin)L.push('Check-in '+fd(i.cin)+(i.cintime?' · '+t12(i.cintime):''));if(i.cout)L.push('Check-out '+fd(i.cout)+(i.couttime?' · '+t12(i.couttime):''));if(i.cost)L.push((i.type==='hotel'?'Total RM ':'Cost per pax RM ')+(+i.cost||0).toFixed(2));if(i.ref)L.push('Booking ref '+i.ref);if(i.note)String(i.note).split(/(?<=\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>L.push(x));return L};
+  const bkL=i=>{const L=[];if(i.detail)L.push(i.detail);if(i.airline||i.fno)L.push(((i.airline||'')+' '+(i.fno||'')).trim());if(i.from&&i.to)L.push(i.from+' → '+i.to);if(i.ddate)L.push('Departs '+fd(i.ddate)+(i.dtime?' · '+t12(i.dtime):''));if(i.adate||i.atime)L.push('Arrives '+(i.adate?fd(i.adate):'')+(i.atime?' · '+t12(i.atime):''));if(i.addr)L.push(i.addr);if(i.cin)L.push('Check-in '+fd(i.cin)+(i.cintime?' · '+t12(i.cintime):''));if(i.cout)L.push('Check-out '+fd(i.cout)+(i.couttime?' · '+t12(i.couttime):''));if(i.cost)L.push((i.type==='hotel'?'Total RM ':'Cost per pax RM ')+(+i.cost||0).toFixed(2));if(i.ref)L.push('Booking ref '+i.ref);if(i.note)String(i.note).split(/(?<=\.)(?<!\b(?:incl|approx|est|vs|etc)\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>L.push(x));return L};
   if(t.info.length){const its=[section('🎫','Bookings',t.info.length+' booked')];
    t.info.forEach(i=>{mc.font='700 26px '+SANS;const tl=wrapT(mc,(ICON[i.type]||'🎫')+' '+(i.title||''),CW-60,3);mc.font='600 22px '+SANS;const bl=[];bkL(i).forEach(x=>wrapT(mc,x,CW-60-20,6).forEach((l,k)=>bl.push({t:l,b:!k})));
     const h=Math.max(70,20+tl.length*35+(bl.length?8+bl.length*30:0)+16);
     its.push({h:h+12,draw:(c,y)=>{card(c,M,y,CW,h,24);let ty=y+46;tl.forEach(l=>{T_(c,l,M+28,ty,'700 26px '+SANS,INK);ty+=35});ty+=3;bl.forEach(n=>{if(n.b)T_(c,'•',M+28,ty,'600 22px '+SANS,ROSE);c.globalAlpha=.88;T_(c,n.t,M+48,ty,'600 22px '+SANS,INK);c.globalAlpha=1;ty+=30})}})});
    G.push({gap:34,items:its})}
+  // packing
+  if(t.pack.length){const P=ppl(t),pcat=x=>x.cat||PCMAP[x.t]||'General';let first=true;
+   P.forEach(w=>{const mine=t.pack.filter(x=>(x.who||P[0])===w);if(!mine.length)return;const dn=mine.filter(x=>x.c).length,pp=Math.round(dn/mine.length*100);
+    const its=[{h:96,draw:(c,y)=>{card(c,M,y,CW,80,24);T_(c,'🧑 '+w,M+28,y+36,'800 25px '+SANS,INK);T_(c,dn+' of '+mine.length+' packed · '+pp+'%',M+CW-28,y+36,'700 21px '+SANS,MUTE,'right');c.fillStyle=K.soft;rrp(c,M+28,y+50,CW-56,14,7);c.fill();if(pp>0){c.fillStyle=ROSE;rrp(c,M+28,y+50,Math.max(14,(CW-56)*pp/100),14,7);c.fill()}}}];
+    PCAT.forEach(cn=>{const l=mine.filter(x=>pcat(x)===cn);if(!l.length)return;const colW=(CW-56)/2;
+     mc.font='600 21px '+SANS;const wide=l.some(x=>mc.measureText(x.t).width>colW-50);
+     const hd=(c,y,hh)=>{c.fillStyle=K.soft;c.globalAlpha=.5;rrp(c,M,y,CW,hh,20);c.fill();c.globalAlpha=1;T_(c,(PI[cn]||'')+' '+cn,M+24,y+34,'800 22px '+SANS,INK);T_(c,l.filter(x=>x.c).length+'/'+l.length,M+CW-24,y+34,'700 20px '+SANS,MUTE,'right')};
+     if(wide){const rows=l.map(x=>({x,ls:wrapT(mc,x.t,CW-110,3)})),hh=52+rows.reduce((a,r)=>a+r.ls.length*28+14,0);
+      its.push({h:hh+12,draw:(c,y)=>{hd(c,y,hh);let cy=y+52;rows.forEach(r=>{T_(c,r.x.c?'☑':'☐',M+28,cy+22,'24px '+SANS,r.x.c?ROSE:MUTE);r.ls.forEach((ln,k)=>T_(c,ln,M+64,cy+22+k*28,'600 21px '+SANS,r.x.c?MUTE:INK));cy+=r.ls.length*28+14})}})}
+     else{const hh=52+Math.ceil(l.length/2)*40;
+      its.push({h:hh+12,draw:(c,y)=>{hd(c,y,hh);l.forEach((x,k)=>{const cx=M+28+(k%2)*colW,cy=y+52+Math.floor(k/2)*40;T_(c,x.c?'☑':'☐',cx,cy+22,'24px '+SANS,x.c?ROSE:MUTE);T_(c,fit(c,x.t,colW-50,'600 21px '+SANS),cx+36,cy+22,'600 21px '+SANS,x.c?MUTE:INK)})}})}});
+    if(first){G.push({gap:10,items:[section('🧳','Packing',pk+'% packed')]});first=false}
+    G.push({gap:26,flow:1,items:its})})}
   // expenses
-  G.push({gap:10,items:[section('🧾','Actual expenses',t.exp.length+' item'+(t.exp.length===1?'':'s')+' · '+money(spentT))]});
+  G.push({gap:10,items:[section('🧾','Expenses logged',t.exp.length+' item'+(t.exp.length===1?'':'s')+' · '+money(spE))]});
   if(!t.exp.length)G.push({gap:20,items:[{h:70,draw:(c,y)=>{T_(c,'🫙 No expenses logged',M+8,y+40,'italic 22px '+SANS,MUTE)}}]});
-  by.forEach(([cn,v])=>{
+  byE.forEach(([cn,v])=>{
    const list=t.exp.filter(e=>e.cat===cn);
-   const its=[{h:70,draw:(c,y)=>{c.fillStyle=catC(cn)+'55';rrp(c,M,y,CW,56,20);c.fill();c.fillStyle=catC(cn);rrp(c,M,y,10,56,5);c.fill();T_(c,catE(cn)+' '+cn,M+28,y+38,'800 25px '+SANS,INK);T_(c,list.length+' item'+(list.length===1?'':'s')+'  ·  '+Math.round(v/spentT*100)+'%',M+CW-230,y+37,'600 20px '+SANS,MUTE,'right');T_(c,money(v),M+CW-24,y+38,'800 25px '+SANS,INK,'right')}}];
+   const its=[{h:70,draw:(c,y)=>{c.fillStyle=catC(cn)+'55';rrp(c,M,y,CW,56,20);c.fill();c.fillStyle=catC(cn);rrp(c,M,y,10,56,5);c.fill();T_(c,catE(cn)+' '+cn,M+28,y+38,'800 25px '+SANS,INK);T_(c,list.length+' item'+(list.length===1?'':'s')+'  ·  '+Math.round(v/spE*100)+'%',M+CW-230,y+37,'600 20px '+SANS,MUTE,'right');T_(c,money(v),M+CW-24,y+38,'800 25px '+SANS,INK,'right')}}];
    list.forEach((e,k)=>{const lab=fit(mc,e.label,CW-440,'600 23px '+SANS),og=e.cur&&e.cur!=='MYR'?(+e.orig).toLocaleString('en-MY',{maximumFractionDigits:2})+' '+e.cur+' @ '+(+e.rate).toPrecision(3):'';
     its.push({h:52,draw:(c,y)=>{if(k%2===0){c.fillStyle=K.soft;c.globalAlpha=.55;rrp(c,M,y,CW,48,14);c.fill();c.globalAlpha=1}T_(c,lab,M+28,y+32,'600 23px '+SANS,INK);if(og)T_(c,og,M+CW-190,y+31,'600 19px '+SANS,MUTE,'right');T_(c,money(e.amt),M+CW-24,y+32,'700 23px '+SANS,INK,'right')}})});
    G.push({gap:18,items:its})});
-  if(t.exp.length)G.push({gap:30,items:[{h:110,draw:(c,y)=>{c.fillStyle=ROSE;rrp(c,M,y,CW,92,30);c.fill();T_(c,'Grand total spent',M+36,y+57,'800 28px '+SANS,K.onRose);T_(c,money(spentT),M+CW-36,y+59,'800 38px '+SANS,K.onRose,'right')}}]});
+  if(t.exp.length)G.push({gap:30,items:[{h:110,draw:(c,y)=>{c.fillStyle=ROSE;rrp(c,M,y,CW,92,30);c.fill();T_(c,'Total logged',M+36,y+57,'800 28px '+SANS,K.onRose);T_(c,money(spE),M+CW-36,y+59,'800 38px '+SANS,K.onRose,'right')}}]});
   G.push({gap:0,items:[{h:50,draw:(c,y)=>{T_(c,K.foot+' Made with Arisha’s Travel Planner'+(t.done&&t.doneAt?' · Completed '+fd(t.doneAt):''),PW/2,y+24,'600 20px '+SANS,MUTE,'center')}}]});
   const name=(t.dest.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'Trip')+' trip summary.pdf';
   const doc=await buildDoc(G,th);
@@ -1208,9 +1232,14 @@ function ynMigrate(){
  yn8();
  yn9();
  yn10();
+ yn11();
 }
 ynMigrate();
 
+function yn11(){
+ if(!S||S.yn11)return;S.yn11=1;
+ try{S.trips.filter(t=>/yunnan/i.test(t.dest)&&!t.done).forEach(t=>{t.exp=(t.exp||[]).filter(e=>!(/^Return flight \+ 20 kg baggage/.test(e.label||'')&&Math.abs(e.amt-1245.06)<.01))})}catch(e){console.error('yn11',e)}
+}
 function yn10(){
  if(!S||S.yn10)return;S.yn10=1;
  try{
