@@ -628,7 +628,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 68 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 69 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -876,10 +876,10 @@ async function exportSimple(){
   const groups=[[]];let gh=0;
   blocks.forEach(b=>{const g=groups[groups.length-1];if(g.length&&gh+b.H+40>target*1.1&&groups.length<N){groups.push([]);gh=0}groups[groups.length-1].push(b);gh+=b.H+40});
   const rmf=n=>'RM '+(+n).toLocaleString('en-MY',{minimumFractionDigits:(Math.round(+n*100)%100?2:0),maximumFractionDigits:2});
-  const bt=(t.done&&spent(t)>0)?{v:spent(t),l:'actual'}:{v:costs(t).plan||spent(t),l:'planned'};
+  const bt={v:spent(t),l:'logged'};
   const cvs=[];
   for(let gi=0;gi<groups.length;gi++){
-   const first=gi===0,topPad=first?bt.v>0?335:290:90,Hh=topPad+groups[gi].reduce((x,q)=>x+q.H+40,0)+90;
+   const first=gi===0,topPad=first?335:90,Hh=topPad+groups[gi].reduce((x,q)=>x+q.H+40,0)+90;
    const cv=document.createElement('canvas');cv.width=PW*SC;cv.height=Hh*SC;const c=cv.getContext('2d');c.scale(SC,SC);c.textBaseline='alphabetic';c.textAlign='left';
    c.fillStyle=K.bg;c.fillRect(0,0,PW,Hh);
    cuteDeco(c,K,sk,PW,Hh);
@@ -887,7 +887,7 @@ async function exportSimple(){
     let fs=86;while(fs>40){c.font='900 '+fs+'px '+TF;if(c.measureText(t.dest).width<=CW-140)break;fs-=4}
     c.fillStyle=ROSE;c.fillText(t.dest,M+6,M+90);
     c.font='700 30px '+TF;c.fillStyle=MUTE;c.fillText('Itinerary  ·  '+fd(t.start)+' – '+fd(t.end)+' '+D(t.end).getFullYear()+(who?'  ·  '+who:''),M+8,M+140);
-    if(bt.v>0){const lab='💰 Total budget / pax  ',val=rmf(bt.v),tg='  ·  '+bt.l;c.font='800 28px '+TF;const w1=c.measureText(lab).width;c.font='900 32px '+TF;const w2=c.measureText(val).width;c.font='700 22px '+TF;const w3=c.measureText(tg).width;
+    if(bt.v>=0){const lab='💰 Total budget / pax  ',val=rmf(bt.v),tg='  ·  '+bt.l;c.font='800 28px '+TF;const w1=c.measureText(lab).width;c.font='900 32px '+TF;const w2=c.measureText(val).width;c.font='700 22px '+TF;const w3=c.measureText(tg).width;
      c.fillStyle=K.hA;rrp(c,M+6,236,w1+w2+w3+48,56,28);c.fill();c.font='800 28px '+TF;c.fillStyle=INK;c.fillText(lab,M+30,274);c.font='900 32px '+TF;c.fillStyle=ROSE;c.fillText(val,M+30+w1,275);c.font='700 22px '+TF;c.fillStyle=MUTE;c.fillText(tg,M+30+w1+w2,274)}
     em(c,DE[0],PW-M-40,M+70,56);em(c,DE[1],PW-M-110,M+104,34)}
    let y=topPad;
