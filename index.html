@@ -216,13 +216,8 @@ const CATS=['Flights','Stay','Food','Transport','Activities','Shopping','Other']
 const ICON={flight:'✈️',hotel:'🏨',transport:'🚆'};
 const packs=()=>PACK.map((t,i)=>({id:uid(),t,c:i<2}));
 function seed(){
- const a=uid(),b=uid();
- return{cur:a,tab:'home',day:0,trips:[
- {id:a,dest:'Kyoto, Japan',start:'2027-11-15',end:'2027-11-20',budget:6000,
-  days:{0:[{id:uid(),time:'09:00',title:'Fushimi Inari sunrise walk'},{id:uid(),time:'12:30',title:'Lunch at Nishiki Market'},{id:uid(),time:'15:00',title:'Tea ceremony in Gion'}],1:[{id:uid(),time:'10:00',title:'Arashiyama bamboo grove'}]},
-  exp:[{id:uid(),cat:'Flights',label:'Return flights',amt:1850},{id:uid(),cat:'Stay',label:'Hotel deposit',amt:900}],
-  pack:packs(),
-  info:[{id:uid(),type:'flight',title:'MH 52 · KUL → KIX',detail:'Departs 23:55 · Ref ABC123'},{id:uid(),type:'hotel',title:'Machiya Rose Stay, Gion',detail:'Check-in 15:00 · Female-only floor'},{id:uid(),type:'transport',title:'Haruka Express to Kyoto',detail:'75 min · ICOCA card'}]},
+ const b=uid();
+ return{cur:b,tab:'home',day:0,trips:[
  {id:b,dest:'Yunnan, China',start:'2027-01-17',end:'2027-01-24',budget:3000,days:{},exp:[],pack:packs(),info:[]}]}}
 const AK='rose-voyage-users';
 let AU;try{AU=JSON.parse(localStorage.getItem(AK))}catch(e){}
@@ -616,7 +611,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 60 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 61 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -1212,9 +1207,18 @@ function ynMigrate(){
  yn7();
  yn8();
  yn9();
+ yn10();
 }
 ynMigrate();
 
+function yn10(){
+ if(!S||S.yn10)return;S.yn10=1;
+ try{
+  S.trips=(S.trips||[]).filter(t=>!/kyoto/i.test(t.dest||''));
+  if(!S.trips.some(t=>t.id===S.cur))S.cur=(S.trips[0]||{}).id;
+  if(S.trips.length===0)S.tab='home';
+ }catch(e){console.error('yn10',e)}
+}
 function yn9(){
  if(!S||S.yn9)return;S.yn9=1;
  try{
