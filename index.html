@@ -628,7 +628,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 64 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 65 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -1026,19 +1026,6 @@ async function exportSummary(id){
     const h=Math.max(70,20+tl.length*35+(bl.length?8+bl.length*30:0)+16);
     its.push({h:h+12,draw:(c,y)=>{card(c,M,y,CW,h,24);let ty=y+46;tl.forEach(l=>{T_(c,l,M+28,ty,'700 26px '+SANS,INK);ty+=35});ty+=3;bl.forEach(n=>{if(n.b)T_(c,'•',M+28,ty,'600 22px '+SANS,ROSE);c.globalAlpha=.88;T_(c,n.t,M+48,ty,'600 22px '+SANS,INK);c.globalAlpha=1;ty+=30})}})});
    G.push({gap:34,items:its})}
-  // packing
-  if(t.pack.length){const P=ppl(t),pcat=x=>x.cat||PCMAP[x.t]||'General';let first=true;
-   P.forEach(w=>{const mine=t.pack.filter(x=>(x.who||P[0])===w);if(!mine.length)return;const dn=mine.filter(x=>x.c).length,pp=Math.round(dn/mine.length*100);
-    const its=[{h:96,draw:(c,y)=>{card(c,M,y,CW,80,24);T_(c,'🧑 '+w,M+28,y+36,'800 25px '+SANS,INK);T_(c,dn+' of '+mine.length+' packed · '+pp+'%',M+CW-28,y+36,'700 21px '+SANS,MUTE,'right');c.fillStyle=K.soft;rrp(c,M+28,y+50,CW-56,14,7);c.fill();if(pp>0){c.fillStyle=ROSE;rrp(c,M+28,y+50,Math.max(14,(CW-56)*pp/100),14,7);c.fill()}}}];
-    PCAT.forEach(cn=>{const l=mine.filter(x=>pcat(x)===cn);if(!l.length)return;const colW=(CW-56)/2;
-     mc.font='600 21px '+SANS;const wide=l.some(x=>mc.measureText(x.t).width>colW-50);
-     const hd=(c,y,hh)=>{c.fillStyle=K.soft;c.globalAlpha=.5;rrp(c,M,y,CW,hh,20);c.fill();c.globalAlpha=1;T_(c,(PI[cn]||'')+' '+cn,M+24,y+34,'800 22px '+SANS,INK);T_(c,l.filter(x=>x.c).length+'/'+l.length,M+CW-24,y+34,'700 20px '+SANS,MUTE,'right')};
-     if(wide){const rows=l.map(x=>({x,ls:wrapT(mc,x.t,CW-110,3)})),hh=52+rows.reduce((a,r)=>a+r.ls.length*28+14,0);
-      its.push({h:hh+12,draw:(c,y)=>{hd(c,y,hh);let cy=y+52;rows.forEach(r=>{T_(c,r.x.c?'☑':'☐',M+28,cy+22,'24px '+SANS,r.x.c?ROSE:MUTE);r.ls.forEach((ln,k)=>T_(c,ln,M+64,cy+22+k*28,'600 21px '+SANS,r.x.c?MUTE:INK));cy+=r.ls.length*28+14})}})}
-     else{const hh=52+Math.ceil(l.length/2)*40;
-      its.push({h:hh+12,draw:(c,y)=>{hd(c,y,hh);l.forEach((x,k)=>{const cx=M+28+(k%2)*colW,cy=y+52+Math.floor(k/2)*40;T_(c,x.c?'☑':'☐',cx,cy+22,'24px '+SANS,x.c?ROSE:MUTE);T_(c,fit(c,x.t,colW-50,'600 21px '+SANS),cx+36,cy+22,'600 21px '+SANS,x.c?MUTE:INK)})}})}});
-    if(first){G.push({gap:10,items:[section('🧳','Packing',pk+'% packed')]});first=false}
-    G.push({gap:26,flow:1,items:its})})}
   // expenses
   G.push({gap:10,items:[section('🧾','Expenses logged',t.exp.length+' item'+(t.exp.length===1?'':'s')+' · '+money(spE))]});
   if(!t.exp.length)G.push({gap:20,items:[{h:70,draw:(c,y)=>{T_(c,'🫙 No expenses logged',M+8,y+40,'italic 22px '+SANS,MUTE)}}]});
