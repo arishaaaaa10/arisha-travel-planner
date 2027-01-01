@@ -628,7 +628,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 65 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 66 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -1021,11 +1021,24 @@ async function exportSummary(id){
   {const KIT=itinKit(t,{M,CW,K,INK,MUTE,ROSE,SANS,mc,dayN,noOut:1,sk:(typeof th!=='undefined'?th.sk:sk)});KIT.days.forEach((parts,di)=>G.push({gap:26,flow:1,items:di===0?[itinSec,...parts]:parts}));const tp=KIT.totals();if(tp.length)G.push({gap:30,items:tp})}
   // bookings
   const bkL=i=>{const L=[];if(i.detail)L.push(i.detail);if(i.airline||i.fno)L.push(((i.airline||'')+' '+(i.fno||'')).trim());if(i.from&&i.to)L.push(i.from+' → '+i.to);if(i.ddate)L.push('Departs '+fd(i.ddate)+(i.dtime?' · '+t12(i.dtime):''));if(i.adate||i.atime)L.push('Arrives '+(i.adate?fd(i.adate):'')+(i.atime?' · '+t12(i.atime):''));if(i.addr)L.push(i.addr);if(i.cin)L.push('Check-in '+fd(i.cin)+(i.cintime?' · '+t12(i.cintime):''));if(i.cout)L.push('Check-out '+fd(i.cout)+(i.couttime?' · '+t12(i.couttime):''));if(i.cost)L.push((i.type==='hotel'?'Total RM ':'Cost per pax RM ')+(+i.cost||0).toFixed(2));if(i.ref)L.push('Booking ref '+i.ref);if(i.note)String(i.note).split(/(?<=\.)(?<!\b(?:incl|approx|est|vs|etc)\.)\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean).forEach(x=>L.push(x));return L};
-  if(t.info.length){const its=[section('🎫','Bookings',t.info.length+' booked')];
-   t.info.forEach(i=>{mc.font='700 26px '+SANS;const tl=wrapT(mc,(ICON[i.type]||'🎫')+' '+(i.title||''),CW-60,3);mc.font='600 22px '+SANS;const bl=[];bkL(i).forEach(x=>wrapT(mc,x,CW-60-20,6).forEach((l,k)=>bl.push({t:l,b:!k})));
-    const h=Math.max(70,20+tl.length*35+(bl.length?8+bl.length*30:0)+16);
-    its.push({h:h+12,draw:(c,y)=>{card(c,M,y,CW,h,24);let ty=y+46;tl.forEach(l=>{T_(c,l,M+28,ty,'700 26px '+SANS,INK);ty+=35});ty+=3;bl.forEach(n=>{if(n.b)T_(c,'•',M+28,ty,'600 22px '+SANS,ROSE);c.globalAlpha=.88;T_(c,n.t,M+48,ty,'600 22px '+SANS,INK);c.globalAlpha=1;ty+=30})}})});
-   G.push({gap:34,items:its})}
+  if(t.info.length){
+   const nts=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/864e5)),byD=(a,b)=>(a.ddate||'').localeCompare(b.ddate||'');
+   const R={Flights:[],Stay:[],Transport:[]};
+   const fl=t.info.filter(i=>i.type==='flight').sort(byD);
+   if(fl.length===2&&fl[0].from&&fl[0].from===fl[1].to&&fl[0].to===fl[1].from)R.Flights.push({e:'✈️',t:'Return flight',s:fl[0].from+' ⇄ '+fl[0].to+' · '+fd(fl[0].ddate)+' – '+fd(fl[1].ddate),c:(+fl[0].cost||0)+(+fl[1].cost||0),u:'per pax'});
+   else fl.forEach(i=>R.Flights.push({e:'✈️',t:'Flight '+(i.from||'')+' → '+(i.to||''),s:(i.ddate?fd(i.ddate):'')+(i.dtime?' · '+t12(i.dtime):''),c:+i.cost||0,u:'per pax'}));
+   t.info.filter(i=>i.type==='hotel').sort((a,b)=>(a.cin||'').localeCompare(b.cin||'')).forEach(i=>{const n=i.cin&&i.cout?nts(i.cin,i.cout):0;R.Stay.push({e:'🏨',t:String(i.title||'Hotel').split(',')[0],s:(i.cin?fd(i.cin):'')+(i.cout?' – '+fd(i.cout):'')+(n?' · '+n+' night'+(n>1?'s':''):''),c:+i.cost||0,u:'total'})});
+   t.info.filter(i=>i.type!=='flight'&&i.type!=='hotel').sort(byD).forEach(i=>{const tt=String(i.title||'');R.Transport.push({e:/train|ets/i.test(tt)?'🚆':/bus/i.test(tt)?'🚌':/tour|ticket/i.test(tt)?'🎟️':'🚕',t:tt,s:(i.ddate?fd(i.ddate):'')+(i.dtime?' · '+t12(i.dtime):''),c:+i.cost||0,u:'per pax'})});
+   const nRows=R.Flights.length+R.Stay.length+R.Transport.length;let firstG=true;
+   [['Flights','✈️ Flights'],['Stay','🏨 Stays'],['Transport','🚆 Getting around']].forEach(([cn,lab])=>{const rows=R[cn];if(!rows.length)return;const gt=rows.reduce((a,r)=>a+r.c,0);
+    const its=[];if(firstG){its.push(section('🎫','Bookings',nRows+' booked'));firstG=false}
+    its.push({h:70,draw:(c,y)=>{c.fillStyle=catC(cn)+'55';rrp(c,M,y,CW,56,20);c.fill();c.fillStyle=catC(cn);rrp(c,M,y,10,56,5);c.fill();T_(c,lab,M+28,y+38,'800 25px '+SANS,INK);T_(c,gt?money(gt):'',M+CW-24,y+38,'800 25px '+SANS,INK,'right')}});
+    rows.forEach((r,k)=>{const w=CW-120-(r.c?250:0);
+     its.push({h:92,row:k===0?1:0,draw:(c,y)=>{if(k%2===0){c.fillStyle=K.soft;c.globalAlpha=.55;rrp(c,M,y,CW,84,22);c.fill();c.globalAlpha=1}
+      c.fillStyle=catC(cn)+'66';c.beginPath();c.arc(M+52,y+42,28,0,7);c.fill();T_(c,r.e,M+52,y+53,'30px '+SANS,INK,'center');
+      T_(c,fit(c,r.t,w,'700 25px '+SANS),M+98,y+37,'700 25px '+SANS,INK);T_(c,fit(c,r.s,w,'600 20px '+SANS),M+98,y+66,'600 20px '+SANS,MUTE);
+      if(r.c){T_(c,money(r.c),M+CW-24,y+40,'800 26px '+SANS,ROSE,'right');T_(c,r.u,M+CW-24,y+66,'600 18px '+SANS,MUTE,'right')}}})});
+    G.push({gap:22,flow:1,items:its})})}
   // expenses
   G.push({gap:10,items:[section('🧾','Expenses logged',t.exp.length+' item'+(t.exp.length===1?'':'s')+' · '+money(spE))]});
   if(!t.exp.length)G.push({gap:20,items:[{h:70,draw:(c,y)=>{T_(c,'🫙 No expenses logged',M+8,y+40,'italic 22px '+SANS,MUTE)}}]});
