@@ -628,7 +628,7 @@ function accountView(){
  <form class="card" data-f="prof"><h3>Your name</h3><div class="row" style="margin-top:8px"><input name="name" value="${esc(u.name)}" required><button class="btn ghost" style="margin:0">Save</button></div></form>
  <form class="card" data-f="pw"><h3>Change password</h3><label>Current password</label><input type="password" name="cur" autocomplete="current-password" required><label>New password</label><input type="password" name="nw" autocomplete="new-password" minlength="6" required><button class="btn">Update password</button></form>
  <button class="btn ghost" style="width:100%" data-a="logout">Sign out</button>
- <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 67 · 1 Jan 2027</div>
+ <div class="mute" style="text-align:center;margin-top:14px;font-size:12px">Version 68 · 1 Jan 2027</div>
  <p class="mute" style="margin-top:14px">Accounts and trips are saved on this device only. A forgotten password can’t be reset.</p>`;
 
  return`<div class="days"><button class="chip ${AM==='in'?'on':''}" data-a="am" data-m="in">Sign in</button><button class="chip ${AM==='up'?'on':''}" data-a="am" data-m="up">Create account</button></div>
@@ -1255,10 +1255,18 @@ function ynMigrate(){
  yn10();
  yn11();
  yn12();
+ yn13();
 }
 ynMigrate();
 
 function yn11(){if(!S||S.yn11)return;S.yn11=1}
+function yn13(){
+ if(!S||S.yn13)return;S.yn13=1;
+ try{S.trips.filter(t=>/yunnan/i.test(t.dest)&&!t.done&&t.start==='2027-01-16'&&t.end==='2027-01-25').forEach(t=>{
+  const d={};for(let i=1;i<=8;i++)d[i-1]=t.days[i]||[];t.days=d;t.start='2027-01-17';t.end='2027-01-24';
+  t.info=(t.info||[]).filter(i=>i.ddate!=='2027-01-16'&&i.ddate!=='2027-01-25');
+ })}catch(e){console.error('yn13',e)}
+}
 function yn12(){
  if(!S||S.yn12)return;S.yn12=1;
  try{S.trips.filter(t=>/yunnan/i.test(t.dest)&&!t.done).forEach(t=>{t.exp=t.exp||[];if(!t.exp.some(e=>/^Return flight \+ 20 kg baggage/.test(e.label||'')))t.exp.push({id:uid(),cat:'Flights',label:'Return flight + 20 kg baggage (booked)',amt:1245.06})})}catch(e){console.error('yn12',e)}
